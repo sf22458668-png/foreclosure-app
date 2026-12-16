@@ -12,13 +12,13 @@ import pandas as pd
 import streamlit as st
 
 load_dotenv()
-st.set_page_config(page_title="AI 法拍與土地智慧管理系統 V5", layout="wide")
-st.title("🏠 AI 法拍與土地智慧管理系統 (V5 實戰投資試算與法規決策版)")
+st.set_page_config(page_title="AI 法拍與土地智慧管理系統 V5.1", layout="wide")
+st.title("🏠 AI 法拍與土地智慧管理系統 (V5.1 精準地圖定位版)")
 
 saved_key = os.getenv("GEMINI_API_KEY")
 if saved_key:
     api_key = saved_key
-    st.success("✅ 已自動載入 API 金鑰｜內建：批次分析、農地/山坡地法規檢核、銀行貸款評估、投標試算器")
+    st.success("✅ 已自動載入雲端金鑰｜內建：批次分析、農地/山坡地法規檢核、銀行貸款評估、投標試算器")
 else:
     api_key = st.text_input("🔑 請輸入 Gemini API Key：", type="password")
 
@@ -51,7 +51,7 @@ if uploaded_files:
     st.info(f"📂 目前已載入 **{len(uploaded_files)}** 份文件準備分析")
     if st.button("🚀 開始批次 AI 深度分析、法規檢核與投標試算", type="primary"):
         if not api_key:
-            st.warning("請先設定 .env 或在上方貼上你的 Gemini API Key！")
+            st.warning("請先設定 Secrets 或在上方貼上 Gemini API Key！")
         else:
             client = genai.Client(api_key=api_key)
             all_records, detailed_reports = [], []
@@ -76,7 +76,7 @@ if uploaded_files:
                         "開標日期": "例如：116年1月7日",
                         "縣市區域": "例如：新竹市東區 / 新竹縣橫山鄉",
                         "地址或地號": "完整門牌地址或地段地號",
-                        "地圖搜尋關鍵字": "只提取最重要的一個純門牌地址或地段地號（不含括號備註）",
+                        "地圖搜尋關鍵字": "只提取第一個最主要的純門牌地址（例如：新竹市仁愛街126巷10號），嚴格禁止包含甲標、乙標、樓層、括號或第二個地址",
                         "土地使用分區屬性": "都市建地 / 非都市農牧用地 / 林業用地 / 山坡地保育區 / 丙種建築用地 / 未載明",
                         "農地與山坡地法規檢核": "檢核農用證明(農發條例31條)、套繪管制、三七五減租、水保限制；一般建物填「一般都市建物，無農地限制」",
                         "估算總坪數數字": 25.5,
@@ -98,7 +98,12 @@ if uploaded_files:
                     data = json.loads(raw_text)
 
                     map_query = data.get("地圖搜尋關鍵字") or data.get("地址或地號", "")
-                    map_url = f"https://google.com{urllib.parse.quote(map_query)}" if (map_query and map_query != "未載明") else ""
+                    if map_query and map_query != "未載明":
+                        clean_query = map_query.split("；")[0].split(";")[0].strip()
+                        encoded_loc = urllib.parse.quote(clean_query)
+                        map_url = f"https://google.com{encoded_loc}"
+                    else:
+                        map_url = ""
 
                     price_num = float(data.get("總底價數字", 0) or 0)
                     area_num = float(data.get("估算總坪數數字", 0) or 0)
@@ -135,7 +140,6 @@ if uploaded_files:
             status_text.text("🎉 全部檔案深度分析與法規檢核完成！")
             st.session_state["v5_records"] = all_records
             st.session_state["v5_reports"] = detailed_reports
-
 if st.session_state.get("v5_records"):
     st.divider()
     st.subheader("📊 法拍物件結構化比較與法規檢核總表")
@@ -149,7 +153,7 @@ if st.session_state.get("v5_records"):
     )
 
     st.info(
-        "🗺️ **土地開發快捷圖資查詢系統：**\n"
+        "🗺️ **土地開發快捷圖資查詢系統：**\n\n"
         "- **全國土地使用分區查詢：** https://nlma.gov.tw"
         "- **國土測繪圖資e商城：** https://moi.gov.tw"
         "- **國土測繪圖資服務雲：** https://nlsc.gov.tw"
@@ -198,7 +202,7 @@ if st.session_state.get("v5_records"):
     with pd.ExcelWriter(excel_io, engine="openpyxl") as writer:
         display_df.to_excel(writer, index=False, sheet_name="法拍法規與投資總表")
     excel_io.seek(0)
-    dl1.download_button("📥 下載【法拍法規與投資比較總表】(.xlsx)", excel_io, "法拍物件法規與投資總表_V5.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")
+    dl1.download_button("📥 下載【法拍法規與投資比較總表】(.xlsx)", excel_io, "法拍物件法規與投資總表_V5.1.xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", type="primary")
 
     word_doc = Document()
     word_doc.add_heading("法拍屋與土地 AI 深度評估與法規檢核報告書", 0)
@@ -210,7 +214,7 @@ if st.session_state.get("v5_records"):
     word_io = io.BytesIO()
     word_doc.save(word_io)
     word_io.seek(0)
-    dl2.download_button("📄 下載【全案完整評估報告書】(.docx)", word_io, "法拍全案評估報告書_V5.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
+    dl2.download_button("📄 下載【全案完整評估報告書】(.docx)", word_io, "法拍全案評估報告書_V5.1.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document")
 
     st.divider()
     st.subheader("📑 個別案件詳細分析報告")
